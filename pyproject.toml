@@ -4,20 +4,20 @@ build-backend = "hatchling.build"
 
 [project]
 name = "frida-mcp"
-version = "0.1.1"
+version = "0.2.0"
 description = "Model Context Protocol implementation for Frida"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = [
     "frida>=16.0.0",
-    "mcp>=1.5.0",
+    "mcp>=1.5.0,<2",
 ]
 
 [project.optional-dependencies]
 dev = [
     "black",
-    "mypy",
+    "mypy>=1.8,<2",
 ]
 
 [project.scripts]
@@ -25,7 +25,12 @@ frida-mcp = "frida_mcp.cli:main"
 
 [tool.black]
 line-length = 88
-target-version = ["py38"]
+target-version = ["py310"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+files = ["src"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/frida_mcp"]
@@ -38,6 +43,7 @@ include = [
 [tool.hatch.build.targets.sdist]
 include = [
     "src/frida_mcp/*.py",
+    "tests/*.py",
     "README.md",
     "LICENSE",
     "pyproject.toml"

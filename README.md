@@ -1,121 +1,105 @@
 # Frida MCP
 
-A Model Context Protocol (MCP) implementation for Frida dynamic instrumentation toolkit.
+An MCP stdio server for authorized Frida dynamic instrumentation.
 
-## Overview
+## Capabilities
 
-This package provides an MCP-compliant server for Frida, enabling AI systems to interact with mobile and desktop applications through Frida's dynamic instrumentation capabilities. It uses the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) to enable seamless integration with AI applications.
+- Enumerate local, USB, and configured remote Frida devices.
+- Attach to, spawn, resume, and explicitly kill processes.
+- Create managed sessions with collision-resistant IDs.
+- Execute one-shot or persistent Frida JavaScript.
+- Read bounded asynchronous message queues.
+- List and detach sessions and unload individual scripts.
+- Clean server state automatically when a Frida session detaches.
 
-## Demo
+## Safety defaults
 
+- Remote connections are loopback-only by default.
+- Permit other hosts explicitly with `FRIDA_MCP_ALLOWED_REMOTE_HOSTS`.
+- Authentication tokens are read from environment variables, never passed as
+  MCP arguments.
+- `kill_process` requires `confirm=true`.
+- Persistent-message queues and initial script logs are bounded.
 
-https://github.com/user-attachments/assets/5dc0e8f5-5011-4cf2-be77-6a77ec960501
+Frida JavaScript executes inside the target process. Only connect this server
+to trusted MCP clients and authorized test targets.
 
+## Install
 
-
-## Features
-
-- Built with the official MCP Python SDK
-- Comprehensive Frida tools exposed through MCP:
-  - Process management (list, attach, spawn, resume, kill)
-  - Device management (USB, remote devices)
-  - Interactive JavaScript REPL with real-time execution
-  - Script injection with progress tracking
-  - Process and device monitoring
-- Resources for providing Frida data to models
-- Prompts for guided Frida analysis workflows
-- Progress tracking for long-running operations
-- Full support for all MCP transport methods
-
-## Installation
-
-### Prerequisites
-
-- Python 3.8 or later
-- pip package manager
-- Frida 16.0.0 or later
-
-### Quick Install
+Requires Python 3.10+ and a Frida version compatible with the target server or
+Gadget.
 
 ```bash
-pip install frida-mcp
+python -m pip install .
 ```
 
-### Development Install
-
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/frida-mcp.git
-cd frida-mcp
-
-# Install in development mode with extra tools
-pip install -e ".[dev]"
-```
-
-## Claude Desktop Integration
-
-To use Frida MCP with Claude Desktop, you'll need to update your Claude configuration file:
-
-1. Locate your Claude Desktop configuration file:
-   - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-   - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-   - Linux: `~/.config/Claude/claude_desktop_config.json`
-
-2. Add the following to your configuration file:
+Claude Desktop configuration:
 
 ```json
 {
   "mcpServers": {
     "frida": {
-      "command": "frida-mcp"
+      "command": "frida-mcp",
+      "env": {
+        "FRIDA_MCP_ALLOWED_REMOTE_HOSTS": "vivo"
+      }
     }
   }
 }
 ```
 
-## Usage
+For a token-protected endpoint, put the token in an environment variable and
+pass only its variable name to `add_remote_device`:
 
-Once installed, you can use Frida MCP directly from Claude Desktop. The server provides the following capabilities:
+```text
+token_env = "FRIDA_REMOTE_TOKEN"
+```
 
-### Process Management
-- List all running processes
-- Attach to specific processes
-- Spawn new processes
-- Resume suspended processes
-- Kill processes
+## ADB-forwarded Android Gadget
 
-### Device Management
-- List all connected devices (USB, remote)
-- Get device information
-- Connect to specific devices
+Keep Gadget bound to device loopback and forward it through ADB:
 
-### Interactive JavaScript REPL
-- Create interactive sessions with processes
-- Execute JavaScript code in real-time
-- Monitor process state and memory
-- Hook functions and intercept calls
-- Capture console.log output
-- Handle errors and exceptions gracefully
+```bash
+adb forward tcp:27042 tcp:27042
+```
 
-### Script Injection
-- Inject custom JavaScript scripts
-- Track injection progress
-- Handle script errors and exceptions
+Then call `add_remote_device` with:
 
-### Resources
-- Get Frida version information
-- Access process list in human-readable format
-- Access device list in human-readable format
+```text
+host = "127.0.0.1"
+port = 27042
+```
+
+This remains correct when ADB itself reaches the phone through Tailscale:
+
+```text
+MCP -> 127.0.0.1:27042 -> ADB forward -> Tailscale -> Android Gadget
+```
+
+Do not expose an unauthenticated Gadget on `0.0.0.0`.
+
+## Managed lifecycle
+
+1. `add_remote_device`
+2. `enumerate_processes`
+3. `create_interactive_session` or `attach_to_process`
+4. `execute_in_session`
+5. `get_session_messages`
+6. `unload_script`
+7. `detach_session`
+8. `remove_remote_device`
+
+Persistent execution returns a `script_id`. Retain it for explicit unloading.
+`list_sessions` reports active session and script IDs. Message results include
+`dropped_messages` when queue limits discard old output.
 
 ## Development
 
 ```bash
-# Clone repository
-git clone https://github.com/yourusername/frida-mcp.git
-cd frida-mcp
-
-# Install development dependencies
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
+black --check src tests
+mypy src
+python -m unittest discover -s tests -v
 ```
 
 ## License
